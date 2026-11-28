@@ -758,15 +758,17 @@ var SQL = [
 "  data jsonb not null",
 ");",
 "alter table notes_tasks enable row level security;",
-"drop policy if exists anon_all on notes_tasks;",
-"create policy anon_all on notes_tasks for all to anon using (true) with check (true);"
+"create policy space_guard on notes_tasks",
+"  for all to anon",
+"  using (space = current_setting('request.headers', true)::json->>'x-space-code')",
+"  with check (space = current_setting('request.headers', true)::json->>'x-space-code');"
 ].join("\n");
 
 var Sync = {
   timer:null, pushTimer:null, state:0, last:0,
   enabled: function(){ return cfg.mode==="cloud" && cfg.url && cfg.key; },
   head: function(){
-    return {apikey:cfg.key, Authorization:"Bearer "+cfg.key, "Content-Type":"application/json"};
+    return {apikey:cfg.key, Authorization:"Bearer "+cfg.key, "Content-Type":"application/json", "x-space-code":cfg.space};
   },
   setUi: function(state, text){
     var map = {cloud:"sync-pill", local:"sync-pill local", err:"sync-pill err"};
@@ -875,7 +877,7 @@ function syncModeUI(){
   });
   $("#cloudBox").style.display = cloud ? "flex" : "none";
   $("#modeHint").innerHTML = cloud
-    ? "多台设备（手机／电脑）填相同的空间码，数据即可实时同步。"
+    ? "空间码就是唯一钥匙：多台设备填完全相同的空间码即可同步；不知道空间码的人无法读写你的数据。请使用较长的随机组合（如 my-life-7f3Kq9Xw），不要用简单词。"
     : "数据只存在这台设备的浏览器里，清理缓存会丢失。";
 }
 $$("[data-mode]").forEach(function(b){
